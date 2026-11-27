@@ -191,7 +191,11 @@ Jacob Bethell|B|N|163|140.5|18.11|0||2|EN|RCB
 Travis Head|B|Y|1556|170.1|32.42|3|11.25|2|AU|SRH
 Prithvi Shaw|B|N|1892|147.5|23.95|0||0.5|IN|
 Shikhar Dhawan|B|N|6768|127.13|35.25|4|8.25|2|IN|
-Shaik Rasheed|B|N|71|112.7|14.2|0|0|0.5|IN|CSK`;
+Shaik Rasheed|B|N|71|112.7|14.2|0|0|0.5|IN|CSK
+Chris Gayle|B|N|4965|148.97|39.72|18|7.90|2|WI|
+Suresh Raina|B|N|5528|136.74|32.52|25|7.39|2|IN|
+AB de Villiers|W|N|5162|151.69|39.71|0|0|2|SA|
+Ben Stokes|A|N|935|133.96|24.61|35.43|8.64|2|EN|`;
 function parse(t){return t.trim().split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(a=>a.length>=9&&a[0]&&ROLE[a[1]]).map((a,i)=>({id:i,n:a[0],r:a[1],m:a[2]==='Y',runs:a[3],sr:a[4],avg:a[5],w:a[6],ec:a[7],b:Math.round((+a[8]||0.5)*100),c:a[9]||'IN',p:a[10]||''}))}
 
 /* helpers */
@@ -217,7 +221,7 @@ const chord=(a,ty)=>a.forEach((f,i)=>tone(f,i*.12,.4,ty||'triangle'));
 function say(t){if(muted||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-IN';speechSynthesis.speak(u)}
 function mute(){muted=!muted;if(muted&&window.speechSynthesis)speechSynthesis.cancel();ui()}
 function snd(){if(V.phase==='ended'&&lastPhase==='auction'){chord([523,659,784,1047,1319]);say('The auction is completed. Congratulations to all teams.')}lastPhase=V.phase;
- if(V.trade&&!lastTrade){chord([700,900,700]);say('Auction paused for a trade.')}lastTrade=!!V.trade;
+ if(V.trade&&!lastTrade){chord([700,900,700]);say(V.phase==='ended'?'Trade window open.':'Auction paused for a trade.')}lastTrade=!!V.trade;
  const c=V.cur,k=c?{pid:c.pid,st:c.st,bid:c.bid}:null,o=lastC;lastC=k;if(!k)return;const P=PL[c.pid];if(!P)return;
  if(!o||o.pid!==k.pid){if(k.st==='intro'){chord([523,659,784]);say(`Next up. ${P.n}. ${ROLE[P.r]}. Base price ${spk(P.b)}.`)}return}
  if(o.st!==k.st){if(k.st==='sold'){chord([523,784,1047]);say(`Sold! ${P.n} to ${tn(c.to)} for ${spk(c.price)}.`)}else if(k.st==='unsold'){chord([400,330,260],'sawtooth');say(`${P.n} goes unsold.`)}else if(k.st==='rtm1')say(`Right to match for ${tn(c.rtmT)}.`)}
@@ -298,7 +302,7 @@ function act(k,m){const c=S.cur,mem=S.members[k];if(!mem)return;const H=k===cid,
  case'free':if(T&&S.phase==='lobby'){S.teams[T].own=null;S.teams[T].oname='';mem.team=null}break;
  case'bid':{if(!c||c.st!=='bid'||S.paused||!T||c.bidder===T||c.skips[T])break;const amt=c.bidder?c.bid+inc(c.bid):PL[c.pid].b;if(!canBuy(T,amt,c.pid))break;c.bid=amt;c.bidder=T;c.endsAt=t+S.set.timer*1000;if(Object.keys(c.skips).length)checkSkips();break}
  case'pskip':if(c&&c.st==='bid'&&!S.paused&&T&&c.bidder!==T&&c.pid===m.pid){c.skips[T]=true;checkSkips()}break;
- case'topen':{if(S.phase!=='auction'||!T)break;if(!S.teams[T].sq.some(s=>s.id===m.pid))break;const was=S.paused;setPause(true);S.trade={from:T,pid:m.pid,offers:{},was};break}
+ case'topen':{if(S.phase==='lobby'||!T)break;if(!S.teams[T].sq.some(s=>s.id===m.pid))break;const was=S.paused;setPause(true);S.trade={from:T,pid:m.pid,offers:{},was};break}
  case'toffer':{const tr=S.trade;if(!tr||!T||T===tr.from)break;const err=tradeErr(tr.from,tr.pid,T,m.give,m.cash);if(err){fail(k,err);break}tr.offers[T]={give:m.give,cash:m.cash};break}
  case'tpull':if(S.trade&&T)delete S.trade.offers[T];break;
  case'taccept':{const tr=S.trade;if(!tr||T!==tr.from)break;const o=tr.offers[m.to];if(!o||o.give!==m.give||o.cash!==m.cash){fail(k,'Offer changed, check again');break}const err=tradeErr(tr.from,tr.pid,m.to,o.give,o.cash);if(err){fail(k,err);break}doTrade(m.to,o);break}
@@ -348,7 +352,7 @@ function ui(){if(isHost&&S)V=view(cid);
  snd();
  const top=`<div class="top"><div><b>IPL Auction</b><span class="code" onclick="cp()">${esc(V.code)}</span></div><div class="row"><small id="net" class="mt"></small><button class="b s" onclick="mute()">${muted?'🔇':'🔊'}</button></div></div>`;
  if(V.phase==='lobby'){paint(top+`<div class="w">${lobby()}</div>`);return}
- if(V.phase==='ended'){paint(top+`<div class="w">${finale()}</div>`);return}
+ if(V.phase==='ended'){paint(top+`<div class="w">${finale()}${logCard()}</div>`+(V.trade?tradePop():''));return}
  if(tab==='h'&&!isHost)tab='a';
  const body=({a:auctionTab,n:nextTab,s:squadTab,t:teamsTab,h:hostTab})[tab]();
  const tabs=[['a','Auction'],['n','Next'],['s','My Squad'],['t','Teams']];if(isHost)tabs.push(['h','Host']);
@@ -401,8 +405,8 @@ function tog(k,d){open[k]=d.open}
 function det(k,title,inner,def){const o=k in open?open[k]:def;return `<details class="card" ${o?'open':''} ontoggle="tog('${k}',this)"><summary>${title}</summary>${inner}</details>`}
 function plist(ids){return ids.map(i=>{const p=PL[i];return `<div class="li"><span>${p.m?'★ ':''}${esc(p.n)}<br><small class="mt">${short(p)}</small></span><b>${fmt(p.b)}</b></div>`}).join('')||'<p class="mt">None</p>'}
 function nextTab(){return V.pools.map((p,i)=>{if(i<V.pi)return '';const ids=i===V.pi?p.ids.slice(V.qi):p.ids;return det('p'+i,`${esc(p.name)} (${ids.length})`,plist(ids),i===V.pi)}).join('')+(V.unsold.length&&!V.reran?det('un',`Unsold, returns later (${V.unsold.length})`,plist(V.unsold),false):'')}
-function startTrade(id){if(confirm('Put '+PL[id].n+' up for trade? The auction will pause.'))send({t:'topen',pid:id})}
-function sqHtml(T){const t=V.teams[T],can=V.my===T&&V.phase==='auction';
+function startTrade(id){if(confirm('Put '+PL[id].n+' up for trade?'+(V.phase==='auction'?' The auction will pause.':'')))send({t:'topen',pid:id})}
+function sqHtml(T){const t=V.teams[T],can=V.my===T&&V.phase!=='lobby';
  const rows=[...t.sq].sort((a,b)=>b.pr-a.pr).map(x=>{const p=PL[x.id];return `<div class="li"><span style="flex:1">${esc(p.n)}<br><small class="mt">${ROLE[p.r]} · ${CTRY[p.c]||esc(p.c)}</small></span><b>${fmt(x.pr)}</b>${can?`<button class="b s" onclick="startTrade(${x.id})">⇄ Trade</button>`:''}</div>`}).join('');
  return `<div class="row wrap" style="margin:8px 0"><span class="chip">Purse ${fmt(t.purse)}</span><span class="chip">${t.n}/${V.set.maxSq} players</span><span class="chip">${t.os}/${V.set.maxOs} overseas</span><span class="chip">${t.rtm} RTM</span></div>${rows||'<p class="mt">No players yet.</p>'}`}
 function squadTab(){return V.my?`<div class="card"><h2 style="color:${tcol(V.my)}">${tn(V.my)}</h2>${sqHtml(V.my)}</div>`:'<div class="card mt">Claim a team in the Teams tab.</div>'}
@@ -416,19 +420,19 @@ function adjC(d){const m=minCash();cash=Math.min(V.teams[V.my].purse,Math.max(m,
 function offer(){send({t:'toffer',give,cash:cash===null?minCash():Math.max(cash,minCash())})}
 const offText=o=>`${o.give!==null?esc(PL[o.give].n):''}${o.give!==null&&o.cash?' + ':''}${o.cash||o.give===null?fmt(o.cash)+' cash':''}`;
 function tradePop(){const tr=V.trade,p=PL[tr.pid],me=V.my,x=V.teams[tr.from].sq.find(s=>s.id===tr.pid);if(!x)return '';
- let h=`<h2>⇄ Trade window · auction paused</h2><p><b>${esc(p.n)}</b> from <span style="color:${tcol(tr.from)}">${tn(tr.from)}</span>, bought at <b>${fmt(x.pr)}</b></p><p class="mt">${short(p)}</p>`;
+ let h=`<h2>⇄ Trade window${V.phase==='auction'?' · auction paused':''}</h2><p><b>${esc(p.n)}</b> from <span style="color:${tcol(tr.from)}">${tn(tr.from)}</span>, bought at <b>${fmt(x.pr)}</b></p><p class="mt">${short(p)}</p>`;
  const offers=Object.entries(tr.offers);
  h+=`<div class="card"><h2>Offers (${offers.length})</h2>${offers.map(([T,o])=>`<div class="li"><span><b style="color:${tcol(T)}">${T}</b>: ${offText(o)}</span>${me===tr.from?`<button class="b s" onclick="if(confirm('Accept this offer?'))send({t:'taccept',to:'${T}',give:${o.give},cash:${o.cash}})">Accept</button>`:''}</div>`).join('')||'<p class="mt">No offers yet.</p>'}</div>`;
  if(me&&me!==tr.from){const mine=V.teams[me].sq;if(give!==null&&!mine.some(s=>s.id===give))give=null;const m=minCash(),v=cash===null?m:Math.max(cash,m);
   h+=`<div class="card"><h2>Your offer</h2><button class="b ${give===null?'on':''}" onclick="pick(null)">Cash only</button>${mine.map(s=>`<button class="b ${give===s.id?'on':''}" onclick="pick(${s.id})">Give ${esc(PL[s.id].n)} (${fmt(s.pr)})</button>`).join('')}
   <div class="stp"><span>Cash (min ${fmt(m)})</span><b>${fmt(v)}</b></div><div class="row"><button class="b" onclick="adjC(-25)">−25L</button><button class="b" onclick="adjC(5)">+5L</button><button class="b" onclick="adjC(25)">+25L</button><button class="b" onclick="adjC(100)">+1Cr</button></div>
   <button class="b g" onclick="offer()">Send offer</button>${tr.offers[me]?`<button class="b" onclick="send({t:'tpull'})">Withdraw my offer</button>`:''}</div>`}
- if(me===tr.from||isHost)h+=`<button class="b d" onclick="send({t:'tcancel'})">Close trade &amp; resume</button>`;
+ if(me===tr.from||isHost)h+=`<button class="b d" onclick="send({t:'tcancel'})">Close trade</button>`;
  return `<div class="ov"><div class="sheet">${h}</div></div>`}
 
 /* final screen */
 function finale(){const list=Object.keys(TEAMS).filter(T=>V.teams[T].taken||V.teams[T].n);
- return `<div class="card ctr"><div class="big">🏆</div><h1>Auction Completed</h1><p class="mt">Congratulations to all teams!</p></div>
+ return `<div class="card ctr"><div class="big">🏆</div><h1>Auction Completed</h1><p class="mt">Congratulations to all teams! Trading is still open.</p></div>
  ${list.map(T=>{const t=V.teams[T];return `<div class="card" style="border-color:${tcol(T)}"><h2 style="color:${tcol(T)}">${tn(T)}</h2><div class="mt">${esc(t.oname)} · Squad value ${fmt(t.sq.reduce((a,s)=>a+s.pr,0))}</div>${sqHtml(T)}</div>`}).join('')}
  <button class="b p" onclick="expCsv()">Download results (CSV)</button><button class="b" onclick="leave()">Back to home</button>`}
 function expCsv(){let r='Team,Owner,Player,Role,Price(Lakh)\n';for(const T in V.teams){const t=V.teams[T];t.sq.forEach(x=>{const p=PL[x.id];r+=[T,t.oname,p.n,ROLE[p.r],x.pr].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')+'\n'})}
